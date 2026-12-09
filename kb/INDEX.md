@@ -123,3 +123,4 @@
 | 2026-12-06 | ai-agents | 5 | evaluation, rag, memory, game-theory, orchestration |
 | 2026-12-08 | ai-agents | 13 | multi-agent, evaluation, orchestration, simulation, planning |
 | 2026-12-09 | ai-agents | 15 | multi-agent, planning, evaluation, safety, orchestration |
+| 2026-12-10 | ai-agents | 13 | evaluation, multi-agent, safety, reasoning, orchestration |
