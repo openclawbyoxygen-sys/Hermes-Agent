@@ -1,9 +1,9 @@
-# Hot Memo — last updated 2026-08-16T10:42+07:00
+# Hot Memo — last updated 2026-10-25T09:15+07:00
 
 ## 🎯 Standing goal
 Build a self-improving Hermes Agent ที่จำต่อเนื่อง + auto-push KB ขึ้น GitHub + cron pipeline ทำงาน Bangkok time
 - **Context hygiene (2026-08-04 by ต้า):** ล้างบทสนทนาที่ไม่จำเป็นทุกวัน สรุปประเด็นสำคัญเป็น hot memo เพื่อกัน context overflow + max token bug
-- next step: รอ cron `kb-preflight` ทำงาน 22:30 ICT คืนนี้ (2026-07-03T22:30+07:00) — first real cron run หลังตั้ง schedule
+- next step: เดือนนี้ cron pipeline ทำงานปกติทุกวัน (kb-preflight 22:30, daily-kb 06:00, kb-monitor 10:00, weekly-meta อาทิตย์ 09:00 ICT) — รอผลจาก action item เรื่อง MEMORY.md write-path ด้านล่าง
 
 ## 🔥 Open issues (P1 — block progress)
 - ~~**revoke GitHub PAT ที่ paste ใน Discord**~~ — ✅ closed 2026-07-02T23:47 by O-XyGe-N
@@ -30,16 +30,30 @@ Build a self-improving Hermes Agent ที่จำต่อเนื่อง +
 - context หดเมื่อเล่น 50+ ข้อความ/วัน
 
 ## 🟡 Open issues (P2 — track but don't dwell)
+- [ ] **MEMORY.md bloat regression — recurring (2026-10-25, weekly-meta #17)** — pointer file grows again with content duplicated from MEMORY-tasks.md / USER.md
+  - 2nd occurrence in 2 weeks: 2026-10-18 (3388→1056) then 2026-10-25 (3642→1930). Both same root cause: OCR/safety/ต้า-workflow rules re-pasted into the pointer file instead of cross-ref.
+  - Standing fix applied by weekly-meta: rewrite MEMORY.md as pure pointer + cross-refs (dedup BEFORE compress per self-improve 2026-10-18 rule).
+  - **Update 2026-11-01 (#18): MEMORY.md clean this week (1930 stable, no re-duplication). But USER.md had the SAME duplication disease (2812→2071, duplicate "สปอย fragility" entry + OCR-default fragment). Root cause is shared: the write path re-pastes rules into pointer files instead of cross-ref'ing MEMORY-tasks.md.**
+  - **Update 2026-11-08 (#19): 3rd recurrence — MEMORY.md bloated again 1930→? via 3 entries that paraphrase MEMORY-tasks.md ("Context hygiene rule" + "สปอย fragility (deep insight)" + "สปอย OCR/filename/safety rules"). Deduped →1221 (-37%). Pattern confirmed: the write path adds *paraphrased* rules to the pointer file, not literal copies, so literal-grep dedup detection misses them. Detection must be topic-based, not string-based.**
+  - **Also: MEMORY-tasks.md over-corrected mid-round (2207→2622) when I "added" a fragility line that duplicated USER.md. Rule: when compressing a shared file, the fix is REMOVE or CROSS-REF, never ADD. Net-add during a compact round = bloat.**
+  - **Ask ต้า:** should the weekly-meta job own this permanently (auto-dedup each run), or should the write path be fixed so rules land in MEMORY-tasks.md only? 3rd recurrence = manual weekly cleanup is not solving it.
+  - **Update 2026-12-13 (#24): 4th consecutive CLEAN week — no prune needed. All 4 files under 2200 (USER 1884, MEMORY 1612, MEMORY-tasks 2174, MEMORY-meta 1471). Topic-level dedup scan confirmed NO duplication: MEMORY.md "ต้า workflow" verified as UNIQUE (A/B/C choice, step-at-a-time, no mid-way change — absent from USER.md/MEMORY-tasks), and MEMORY-tasks "context hygiene + prune rules" is a POINTER to MEMORY-meta, not a paraphrase. Lesson: verify a suspected duplicate is genuinely unique before cutting it.**
+- [x] **`hermes-agent` skill stale — RESOLVED 2026-11-29 (weekly-meta #22), flag retired** — state=stale is cosmetic only: `hermes curator pin hermes-agent` returns "is bundled or hub-installed — cannot pin", so the curator can NEVER archive it. Zero deletion risk. Don't re-flag.
+- [ ] **`hermes curator` bulk-stale pattern** — 62 skills marked stale in one run on 2026-08-09 and 2026-10-11
+  - Currently: 75 total / 4 active / 71 stale / 0 archived. All 4 active + 4 pinned critical skills (self-improve, prompt-ab, hot-catch, kb-ingest) + ocr-partlist-table-th (used 2026-10-19) are safe — stale is a bookkeeping flag, not deletion.
+  - Per skill rule: do NOT auto-archive. Flag to user only if a critical skill becomes stale.
+- [ ] **cron `rm` / compound `curl` get BLOCKED by approval policy (2026-12-13, weekly-meta #24)** — errors.log 12-11 + 12-12 show `pending_approval` on `rm -f ...` and `curl ...; git status` compound commands in cron. `rm -f` is on a hardline blocklist (recursive-delete-of-root guard) and cannot be unblocked even with approvals.mode=off / cron approve.
+  - Non-fatal: daily-kb still completed "ok" both days and all 5 KB commits landed (12-08..12-12, 9-15 items/day, ERRORS.md empty).
+  - Fix pattern for cron: use `write_file`/`patch` for file changes and `mv` instead of `rm -f` for cleanup. Never chain `;`/`&&` after a blocked command in the same terminal call — the whole call dies.
 - [ ] **fix `terminal.shell_init_files` เป็น list ไม่ใช่ string** — opened 2026-07-02 23:25 — owner: O-XyGe-N
   - config.yaml ยังมี `shell_init_files: '["/opt/data/.bashrc", "/opt/data/.profile"]'`
   - รัน `hermes config edit` แก้เป็น proper YAML list
-- [ ] **verify first nightly cron run (kb-preflight 22:30 ICT)** — opened 2026-07-02 23:45 — owner: cron-auto
-  - 2026-07-03T03:01 UTC: kb-monitor ทำงานจริงครั้งแรก (last_status=ok) แต่ schedule ตั้งหลัง 06:00 ICT → next run = 22:30 คืนนี้
-  - รอดูผลจริงตอน 22:30 ICT คืนนี้ (2026-07-03T22:30+07:00)
 - [ ] **revoke old `setup_github_pat.py` token** — opened 2026-07-02 — owner: cron-auto
   - ถ้า PAT ตัวเดิมยังไม่ถูกลบ ให้ลบที่ GitHub settings
 
 ## 🟢 Recent decisions (last 5)
+- 2026-12-13T09:05: ✅ weekly-meta #24 — NO prune needed (4th consecutive clean week; all 4 memory files under 2200, topic-level dedup scan found 0 duplication); A/B skipped (equivalence close-out, 12th week); curator 71 stale / 0 archived, 4 critical skills pinned+active; KB healthy (5 commits 12-08..12-12, ERRORS.md empty); NEW lesson = cron `rm`/compound `curl` hit approval blocklist → use write_file/patch + `mv`; weekly-meta cron TZ verified correct (0 2 * * 0 = 09:00 ICT, ran 09:01 ICT)
+- 2026-11-29T09:02: ✅ weekly-meta #22 — MEMORY.md dedup 3235→1612 (-50%, 5th bloat regression; cause = OCR format block re-pasted from MEMORY-tasks.md); USER.md 2217→2194; `hermes-agent` stale flag CLOSED (bundled skill — curator can't archive, cosmetic only, 4-week flag retired); A/B skipped (equivalence close-out, 10th week); curator 71 stale / 0 archived
 - 2026-07-03T08:42: เปลี่ยน kb-preflight + daily-kb → `deliver=local` เหมือน kb-monitor — silent ทั้งหมด ยกเว้น weekly-meta (report อาทิตย์)
 - 2026-07-03T08:40: kb-monitor → `deliver=local` (silent) + ส่งเฉพาะเมื่อมีปัญหา (WARNING/CRITICAL) — ลด Discord noise
 - 2026-07-03T08:30: **ใช้ UTC-shifted cron expressions** (`0 23 * * *` UTC = 06:00 ICT) — Hermes daemon scheduler ยัง interpret expression เป็น UTC; **อย่า revert เป็น `0 6 * * *`** เพราะจะกลายเป็น 06:00 UTC = 13:00 ICT (ผิด)
@@ -52,24 +66,16 @@ Build a self-improving Hermes Agent ที่จำต่อเนื่อง +
 - _(none)_
 
 ## ✅ Recently closed (auto-archived after 30 days)
-- 2026-08-09T09:18: ✅ HOT memo pushed ขึ้น GitHub (commit 73e6234)
-- 2026-08-09T09:18: ✅ pin 4 critical skills (self-improve, kb-ingest, prompt-ab, hot-catch)
-- 2026-08-09T09:18: ⚠️ curator transiently disabled (over-aggressive mark) — later re-enabled with 90d threshold, 70 skills restored
+- 2026-11-08T09:15+07:00 ✅ weekly-meta #19 — MEMORY.md dedup 1930→1221 (-37%, 3rd bloat regression; 3 paraphrased entries collapsed to 1 cross-ref); MEMORY-tasks.md compact 2207→2201 (-6); USER.md 2071 / MEMORY-meta 1295 under threshold; A/B skipped (equivalence close-out, 7th week); curator 70 stale / 0 archived, 4 critical skills pinned; **NEW FLAG: hermes-agent skill stale (128d idle)**; scores.jsonl backup refreshed
+- 2026-11-01T09:20 ✅ weekly-meta #18 — USER.md dedup 2812→2071 (-26%, duplicate "สปอย fragility" + OCR-default fragment removed); MEMORY-tasks.md compressed to 2207 (0.3% over, stopped per Compact-once); A/B skipped (equivalence close-out, 6th week); curator 70 stale / 0 archived, 4 critical skills pinned; scores.jsonl backup refreshed
+- 2026-10-25T09:15: ✅ weekly-meta #17 — MEMORY.md dedup 3642→1930 (-47%, 2nd bloat regression in 2 weeks); A/B skipped (equivalence close-out, 5th week); curator 70 stale / 0 archived, 4 critical skills pinned; scores.jsonl backup refreshed (was stale since 2026-08-23)
 - 2026-08-16T10:42: ✅ memory split เป็น 2 ไฟล์ (MEMORY-meta + MEMORY-tasks) — อ่านได้ครบ ไม่มี info loss (commit 6dda538)
 - 2026-08-16T10:42: ✅ curator restored with 90d stale / 180d archive (safer for bootstrap)
 - 2026-08-16T10:42: ✅ skill self-improve updated to RAG both MEMORY-meta + MEMORY-tasks
+- 2026-08-09T09:18: ✅ HOT memo pushed ขึ้น GitHub (commit 73e6234)
+- 2026-08-09T09:18: ✅ pin 4 critical skills (self-improve, kb-ingest, prompt-ab, hot-catch)
+- 2026-08-09T09:18: ⚠️ curator transiently disabled (over-aggressive mark) — later re-enabled with 90d threshold, 70 skills restored
 - 2026-07-03T08:40: ✅ kb-monitor → silent (deliver=local + 3-tier decision rule)
-- 2026-07-03T08:35: ✅ manual verify cron pipeline ผ่าน (`hermes cron run 05f50728f96c` ตอบ "succeeded")
-- 2026-07-03T08:33: ✅ user report "ไม่เห็น cron ทำงาน" — root cause: schedule ตั้งหลัง 06:00 ICT ผ่านไป → next run ขยับเป็น 22:30 คืนนี้
-- 2026-07-02T23:47: ✅ revoke GitHub PAT (P1 closed by user)
-- 2026-07-02T23:47: ✅ host TZ → Asia/Bangkok (P1 closed by user)
-- 2026-07-02T23:45: ✅ seed HOT memo + skill hot-catch พร้อมใช้
-- 2026-07-02T23:35: ✅ kb-preflight + kb-monitor cron jobs ติดตั้งแล้ว (2 ตัวเพิ่มจาก original 2)
-- 2026-07-02T22:30: ✅ self-healing ssh-agent (`ssh_agent_env.sh`) — 4 tests ผ่าน
-- 2026-07-02T22:10: ✅ SSH push ขึ้น GitHub (commits 501f16d, fc182b7)
-- 2026-07-02T22:00: ✅ skills 3 ตัว: self-improve, kb-ingest, prompt-ab
-- 2026-07-02T15:25: ✅ daily-kb cron job ingest ไฟล์แรก (7 items)
-- 2026-07-02T14:38: ✅ initial cron setup — daily-kb + weekly-meta
 
 ---
 

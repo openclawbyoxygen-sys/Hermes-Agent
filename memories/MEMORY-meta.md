@@ -20,6 +20,7 @@
 - Strip date stamps during merge
 - "ไม่กระทบผลลัพธ์" = stop at 1 round of pruning
 - Scope: USER.md = user facts, MEMORY.md = agent lessons — do not merge across files
+- Context hygiene: clear transcript/context ทุก session start — กัน output spam (bug max token 2026-08-04); ขาดข้อมูล → ถามกลับ
 
 ## File Splitting Strategy
 - MEMORY-meta.md (this file) = Hermes-wide lessons (any agent can read)
