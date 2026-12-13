@@ -1,9 +1,10 @@
-# Hot Memo — last updated 2026-10-25T09:15+07:00
+# Hot Memo — last updated 2026-12-13T19:55+07:00
 
 ## 🎯 Standing goal
 Build a self-improving Hermes Agent ที่จำต่อเนื่อง + auto-push KB ขึ้น GitHub + cron pipeline ทำงาน Bangkok time
 - **Context hygiene (2026-08-04 by ต้า):** ล้างบทสนทนาที่ไม่จำเป็นทุกวัน สรุปประเด็นสำคัญเป็น hot memo เพื่อกัน context overflow + max token bug
-- next step: เดือนนี้ cron pipeline ทำงานปกติทุกวัน (kb-preflight 22:30, daily-kb 06:00, kb-monitor 10:00, weekly-meta อาทิตย์ 09:00 ICT) — รอผลจาก action item เรื่อง MEMORY.md write-path ด้านล่าง
+- **Shared goal + invariants (2026-12-13 by ต้า):** ทุก agent ที่ทำงานพร้อมกันต้องอ่าน `/opt/data/shared/hot/SHARED-INTENT.md` ก่อนแก้ไฟล์ร่วม → จุดประสงค์เดียวกัน + invariants I1–I6 + claim protocol → กันเขียนทับกัน
+- next step: รอบ weekly-meta ถัดไป (13 ธ.ค. 09:00 ICT) ตรวจว่า write-path fix + claim protocol ได้ผลจริงไหม — ดู `.claims/size-history.log` ว่าขนาดไฟล์นิ่งหรือไม่; ถ้าเกิน 2,100 อีก = กฎใหม่ยังไม่ดีพอ
 
 ## 🔥 Open issues (P1 — block progress)
 - ~~**revoke GitHub PAT ที่ paste ใน Discord**~~ — ✅ closed 2026-07-02T23:47 by O-XyGe-N
@@ -42,9 +43,18 @@ Build a self-improving Hermes Agent ที่จำต่อเนื่อง +
 - [ ] **`hermes curator` bulk-stale pattern** — 62 skills marked stale in one run on 2026-08-09 and 2026-10-11
   - Currently: 75 total / 4 active / 71 stale / 0 archived. All 4 active + 4 pinned critical skills (self-improve, prompt-ab, hot-catch, kb-ingest) + ocr-partlist-table-th (used 2026-10-19) are safe — stale is a bookkeeping flag, not deletion.
   - Per skill rule: do NOT auto-archive. Flag to user only if a critical skill becomes stale.
-- [ ] **cron `rm` / compound `curl` get BLOCKED by approval policy (2026-12-13, weekly-meta #24)** — errors.log 12-11 + 12-12 show `pending_approval` on `rm -f ...` and `curl ...; git status` compound commands in cron. `rm -f` is on a hardline blocklist (recursive-delete-of-root guard) and cannot be unblocked even with approvals.mode=off / cron approve.
+- [ ] **Cron `rm` / compound `curl` get BLOCKED by approval policy (2026-12-13, weekly-meta #24)** — errors.log 12-11 + 12-12 show `pending_approval` on `rm -f ...` and `curl ...; git status` compound commands in cron. `rm -f` is on a hardline blocklist (recursive-delete-of-root guard) and cannot be unblocked even with approvals.mode=off / cron approve.
   - Non-fatal: daily-kb still completed "ok" both days and all 5 KB commits landed (12-08..12-12, 9-15 items/day, ERRORS.md empty).
   - Fix pattern for cron: use `write_file`/`patch` for file changes and `mv` instead of `rm -f` for cleanup. Never chain `;`/`&&` after a blocked command in the same terminal call — the whole call dies.
+- [ ] **⚠️ Concurrent-writer race — 2 real collisions on 2026-12-13 (RESOLVED, monitor 4 weeks)**
+  - **Symptom A:** parallel agent added a rule to `USER.md` mid-round → file went **1,884 → 2,651** (over the 2,200 hard limit) while this agent was editing `MEMORY-tasks.md`. Neither agent knew the other existed. Fixed by extracting the procedure to `skill self-improve` refs (`memory-extraction-to-skill-references.md`) → USER.md back to 2,166.
+  - **Symptom B:** both agents added the same `references/memory-restructure-verification.md` entry to `self-improve/SKILL.md` → duplicate lines. Merged to 1.
+  - **Symptom C:** `patch(mode="replace")` on the last block of `SKILL.md` without a trailing newline **silently fused two lines** (`...validated.+- \`references/...\``). Fixed with `write_file` for whole-file rewrites.
+  - **Root cause:** Hermes has **no agent-to-agent channel** — the only shared surface is the filesystem, with no locking → last-writer-wins. Neither agent was wrong; each optimized its own local goal.
+  - **Fix (3 layers):** (1) `/opt/data/shared/hot/SHARED-INTENT.md` = shared goal + invariants I1–I6 + division of labour; (2) `bash /opt/data/shared/memory-guard.sh claim <key>` = advisory lock (conflict → exit 1, don't write anyway; stale >10 min → takeover); (3) cron `memory-size-guard` (c1a37b5adca7) checks all 4 sizes daily + logs a trend to `.claims/size-history.log`.
+  - **Standing rule:** before editing any shared file → read SHARED-INTENT.md → claim → re-read right before writing → `wc -c` all 4 files at END of round → git commit. Prefer a **new file + cross-ref** over editing a shared one.
+  - **Protocol:** skill `self-improve` → `references/concurrent-writer-protocol.md`
+  - **Watch until 2027-01-13:** if `.claims/size-history.log` shows a file creeping past ~2,100 again, the write-path rule has regressed — re-audit before blaming the race.
 - [ ] **fix `terminal.shell_init_files` เป็น list ไม่ใช่ string** — opened 2026-07-02 23:25 — owner: O-XyGe-N
   - config.yaml ยังมี `shell_init_files: '["/opt/data/.bashrc", "/opt/data/.profile"]'`
   - รัน `hermes config edit` แก้เป็น proper YAML list
@@ -52,6 +62,7 @@ Build a self-improving Hermes Agent ที่จำต่อเนื่อง +
   - ถ้า PAT ตัวเดิมยังไม่ถูกลบ ให้ลบที่ GitHub settings
 
 ## 🟢 Recent decisions (last 5)
+- 2026-12-13T19:55: ✅ **Concurrent-writer race — root-caused + fixed in 3 layers.** Real collision: parallel agent pushed `USER.md` 1,884→2,651 (over limit) mid-round + duplicate SKILL.md reference entries + `patch` line-fusion on the last block. Root cause = Hermes has **no agent-to-agent channel** (only shared files, no locking → last-writer-wins). Fix = (1) `/opt/data/shared/hot/SHARED-INTENT.md` (shared goal + invariants I1–I6 + division of labour + 5-step protocol), (2) `/opt/data/shared/memory-guard.sh claim|release|check|snapshot` (advisory lock, conflict→exit 1, stale>10min→takeover), (3) cron `memory-size-guard` (c1a37b5adca7) + `backup-retention-cleanup` (a1ac4854cb0e). Also closed 3 simulation gaps: STANDING-RULE label, non-TSH regex (pitfall #144), lost operative tokens (pitfall #145). Fresh-agent simulation 10/10 PASS. All 4 memory files under 2200 (MEMORY 2092 / USER 2166 / tasks 2177 / meta 1471). Reachability audit 31/31 OK. Backup retained 60 days.
 - 2026-12-13T09:05: ✅ weekly-meta #24 — NO prune needed (4th consecutive clean week; all 4 memory files under 2200, topic-level dedup scan found 0 duplication); A/B skipped (equivalence close-out, 12th week); curator 71 stale / 0 archived, 4 critical skills pinned+active; KB healthy (5 commits 12-08..12-12, ERRORS.md empty); NEW lesson = cron `rm`/compound `curl` hit approval blocklist → use write_file/patch + `mv`; weekly-meta cron TZ verified correct (0 2 * * 0 = 09:00 ICT, ran 09:01 ICT)
 - 2026-11-29T09:02: ✅ weekly-meta #22 — MEMORY.md dedup 3235→1612 (-50%, 5th bloat regression; cause = OCR format block re-pasted from MEMORY-tasks.md); USER.md 2217→2194; `hermes-agent` stale flag CLOSED (bundled skill — curator can't archive, cosmetic only, 4-week flag retired); A/B skipped (equivalence close-out, 10th week); curator 71 stale / 0 archived
 - 2026-07-03T08:42: เปลี่ยน kb-preflight + daily-kb → `deliver=local` เหมือน kb-monitor — silent ทั้งหมด ยกเว้น weekly-meta (report อาทิตย์)

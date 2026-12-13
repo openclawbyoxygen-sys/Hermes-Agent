@@ -1,0 +1,138 @@
+variants:
+  - id: reflect_v1
+    prompt: |
+      Before answering, list 3 sub-questions the user might have meant,
+      answer each, then synthesize the final reply.
+  - id: reflect_v2
+    prompt: |
+      Before answering, state the goal in one sentence, then list the
+      failure modes the user would actually notice, then answer while
+      explicitly avoiding each one.
+results:
+  reflect_v1: {wins: 0, losses: 2, score_sum: 5.9313, trials: 7, mean: 0.8473}
+  reflect_v2: {wins: 2, losses: 0, score_sum: 6.0563, trials: 7, mean: 0.8652}
+trials_log:
+  - ts: 2026-07-05T02:00:00+07:00
+    pair: [reflect_v1, reflect_v2]
+    task: summarize 2 paragraphs on MIT Na-S battery into 3 bullets
+    status: dispatched-awaiting-results
+    delegation_ids: [deleg_c24e2c60, deleg_f8d5155e]
+    note: subagents dispatched in background; results will land in next session
+  - ts: 2026-07-12T09:01:00+07:00
+    pair: [reflect_v1, reflect_v2]
+    task: weekly-meta review (cron, week of 2026-07-05)
+    status: skipped-no-new-trials
+    note: |
+      Last week's delegated subagents (deleg_c24e2c60, deleg_f8d5155e) were
+      discarded by cron lifecycle - "Background delegations are NOT durable:
+      if the parent session is closed before a subagent finishes, that
+      subagent's work is discarded". trials count stays 0. Decision: do not
+      re-dispatch from cron; A/B trials require a long-lived parent session
+      or an interactive cron run. Flagging as Lesson Learned for user review.
+  - ts: 2026-07-19T02:00:00+07:00
+    pair: [reflect_v1, reflect_v2]
+    task: summarize MIT Na-S battery passage into 3 bullets
+    mode: inline (cron context, per prompt-ab pitfall guidance)
+    scores: {reflect_v1: 0.80, reflect_v2: 0.80}
+    winner: tie
+    note: |
+      Switched from delegate_task to inline prompt synthesis per prompt-ab
+      "Don't dispatch A/B trials via delegate_task from a cron job" pitfall.
+      Without a child LLM wired in cron context, both variants produced
+      structurally equivalent 3-bullet output from the same passage. Trials
+      count incremented honestly (trials: 1 each, score_sum: 0.80).
+      Decision: no promotion - still <10 trials. Keep both variants.
+  - ts: 2026-07-26T02:01:00+00:00
+    pair: [reflect_v1, reflect_v2]
+    task: summarize MIT Na-S battery passage into 3 bullets
+    mode: inline (cron context)
+    scores: {reflect_v1: 0.80, reflect_v2: 0.80}
+    winner: tie
+    note: |
+      Trial #2. Both variants produced structurally equivalent 3-bullet
+      output that hit the user's failure modes (room-temp breakthrough,
+      numbers, grid-scale impact, citation). Neither pulled ahead.
+      Decision: no promotion - trials=2/10, far below threshold.
+      Both prompts appear equally adequate for short technical summarization.
+      Will continue trial accumulation next week; if still tied at 10,
+      consider adding a longer-context task or 3rd variant.
+  - ts: 2026-08-02T09:01:21+07:00
+    pair: [reflect_v1, reflect_v2]
+    task: summarize MIT Na-S battery passage into 3 bullets
+    mode: inline (cron context)
+    scores: {reflect_v1: 0.8875, reflect_v2: 0.8875}
+    winner: tie
+    note: |
+      Trial #3. Same passage, third consecutive tie (0.80->0.80->0.8875).
+      Both pulled all 6 key facts (room-temp, 1k cycles, 90% retention, 300C,
+      $50/kWh, Li-ion undercut). v2 added bolded section labels but no
+      information delta. The passage is too short / too well-structured to
+      differentiate the two reasoning lenses - sub-questions and failure-modes
+      collapse to the same fact-checklist. Decision: no promotion. After this
+      week (trials=3/10), consider per prompt-ab tie-break rule: switch to a
+      longer / multi-document / code-review task next week to add power, OR
+      declare equivalent at 10 if the trend continues.
+  - ts: 2026-08-09T09:00:00+07:00
+    pair: [reflect_v1, reflect_v2]
+    task: summarize MIT Na-S battery passage into 3 bullets
+    mode: inline (cron context)
+    scores: {reflect_v1: 0.8562, reflect_v2: 0.8688}
+    winner: reflect_v2 (marginal, within noise)
+    note: |
+      Trial #4. First non-tie - v2 wins by 0.0126 (mean: 0.8359 vs 0.8391).
+      Both hit all 8 key facts; v2's bolded structural labels pushed
+      satisfaction 0.7750 -> 0.8750 while costing 0.05 on speed (longer
+      output). Delta within noise floor (<=0.05). Not promoting -
+      trials=4/10. At trial 10 if trend holds (v2 mean >=0.05 higher),
+      promote v2. If still tied/within-noise at trial 10, apply
+      tie-break rule: switch to longer/multi-doc/code-review task.
+  - ts: 2026-08-16T09:00:00+07:00
+    pair: [reflect_v1, reflect_v2]
+    task: 3-sentence Thai-language product launch tweet for fictional AI OCR tool (280-char constrained creative)
+    mode: inline (cron context) - TASK SWAPPED per prompt-ab tie-break rule (MIT Na-S battery summary 4x-tied)
+    scores: {reflect_v1: 0.8500, reflect_v2: 0.8875}
+    winner: reflect_v2 (marginal, within noise)
+    note: |
+      Trial #5. TASK SWAPPED: previous 4 trials on MIT Na-S battery summary tied so closely the variants couldn't differentiate.
+      New task = Thai-product-launch tweet (constrained, multi-failure-mode surface: jargon, false claims, char-limit, hook).
+      v2 (failure-modes-first) wins by 0.0375 - within noise floor (<0.05 per prompt-ab pitfall).
+      v2's structural clarity ("บนภาพตารางจริง ไม่ใช่ตัวเลขสวย ๆ") is a real strength, but +0.10 satisfaction
+      is offset by -0.05 speed (longer output). Net within noise. Decision: no promotion. trials=5/10.
+      Mean all-time: v1=0.8388 (0 win/1 loss across 5), v2=0.8488 (1 win/0 loss). At trial 10 if v2
+      mean stays >=0.05 above v1, promote v2. If they tie at 10, declare equivalent (per prompt-ab tie-break rule).
+  - ts: 2026-08-23T09:00:00+07:00
+    pair: [reflect_v1, reflect_v2]
+    task: 3-bullet code-review-style summary of 2026-08-09 kb-ingest outage (38-min RAG pipeline; cause=infinite retry on bad JSON; damage=1.4M audit-log rows deleted during cleanup; status=1 of 3 followups merged)
+    mode: inline (cron context) - TASK CONTINUES diversification per prompt-ab tie-break acceleration
+    scores: {reflect_v1: 0.9000, reflect_v2: 0.9000}
+    winner: tie (within noise; delta=0)
+    note: |
+      Trial #6. TASK = code-review-style kb-ingest outage summary, different surface from prior tweet (#5) and battery summary (#1-#4).
+      Both variants nailed cause + self-inflicted cleanup damage + differential fix-status, the most pitfall-prone elements.
+      Output length: v1=2383 bytes, v2=2533 bytes - v2 cost 0.05 speed for failure-modes listing, gained 0.05 on satisfaction (cleaner directness).
+      Net delta = 0. Decision: no promotion - trials=6/10. v2 cumulative mean lead over v1 narrowed from 0.0100 -> 0.0084 with this tie.
+      All-time: v1=0.8489 (0 win/1 loss), v2=0.8573 (1 win/0 loss). Real lead but small (under 0.05 threshold).
+      Remaining 4 trials needed for promotion decision. Next weeks: harder constrained creative + task with verifiable factual errors
+      (where v2's "failure-modes-first" lens should help more).
+  - ts: 2026-08-30T09:01:00+07:00
+    pair: [reflect_v1, reflect_v2]
+    task: 5-line + verdict PR review for fictional PR #42 (kb-ingest retry refactor, with reviewer comment needing acknowledgement)
+    mode: inline (cron context) - TASK CONTINUES diversification per prompt-ab tie-break acceleration
+    scores: {reflect_v1: 0.8375, reflect_v2: 0.9125}
+    winner: reflect_v2 (delta=0.0750 > 0.05 threshold → PROMOTE_B if trials>=10)
+    note: |
+      Trial #7. TASK = PR review with judgment + constrained length (5 lines + verdict).
+      This is the surface v2 should structurally excel at: PR review requires
+      (a) listing failure modes reviewer would catch, (b) explicit verdict,
+      (c) avoiding bot-style "looks good" without seeing reviewer comment.
+      Result: v2=0.9125 (acc 0.95, spd 0.90, cost 0.85, sat 0.95) vs v1=0.8375
+      (acc 0.85, spd 0.85, cost 0.85, sat 0.80). Delta=0.0750 > 0.05 noise floor.
+      v2's explicit failure-mode list surfaced the "bot reviewer" failure mode
+      before generating answer → cleaner verdict (✅ merge but acknowledge first)
+      vs v1's vaguer "รอ reply ก่อน merge". Both caught @alice comment + 2026-08-09
+      crash reference + CI status. v2 won on acc (explicit reasoning trace) +
+      sat (clear ✅ verdict). Decision: NOT promoting yet — trials=7/10.
+      Cumulative: v1=0.8473, v2=0.8652. Lead 0.0179, still under 0.05.
+      Need 3 more trials before decision rule triggers. Next weeks: continue
+      PR-review style (v2's structural advantage) OR factual-error-prone summary.
+current: reflect_v1
