@@ -1,0 +1,5 @@
+CONFLICT: meta is claimed by another agent (0s ago)
+pid=54418
+agent=unknown
+started=2026-12-13T19:54:22+07:00
+task=meta

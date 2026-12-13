@@ -54,9 +54,23 @@ ls /opt/data/shared/.claims/*.claim 2>/dev/null
 ```bash
 bash /opt/data/shared/memory-guard.sh claim <memory|user|tasks|meta> "<your task in one line>"
 ```
-Exit 1 = another agent holds it. **Do not write anyway.** Instead:
-- If your task needs the same file → wait, or
-- Split the work: write to a *new* file and let the other agent's file point to it.
+**Single source of truth:** `/opt/data/shared/memory-guard.sh`. The copy at
+`/opt/data/skills/self-improve/scripts/memory-guard.sh` is a **symlink** to the
+same file — there is only one script (fixed 2026-12-13 after two divergent
+copies were found, each doc pointing at a different one).
+
+| Exit | Meaning | Action |
+|---|---|---|
+| 0 | you got the claim | proceed |
+| 1 | **CONFLICT** — another agent holds it | **Do not write anyway.** Wait, or split the work into a *new* file and let the other agent's file point to it |
+| 2 | usage error | fix the arguments |
+
+A claim older than 10 minutes is stale (crashed agent) → the script reports
+`STALE … taking over` and lets you proceed.
+
+> ⚠️ **Don't pipe the claim command.** `bash memory-guard.sh claim tasks | head`
+> returns *head's* exit code, not the script's — the conflict signal is lost.
+> Use `out=$(...); rc=$?` without a pipe.
 
 ### Step 3 — Re-read immediately before writing
 `patch` warns "was modified since you last read it on disk" when a peer wrote.
@@ -65,14 +79,21 @@ Exit 1 = another agent holds it. **Do not write anyway.** Instead:
 ### Step 4 — Write, then verify
 ```bash
 bash /opt/data/shared/memory-guard.sh release <key>
-bash /opt/data/shared/memory-guard.sh check          # all 4 under limit?
-git -C /opt/data/shared diff --stat memories/
+bash /opt/data/shared/memory-guard.sh check          # all 4 under limit? must exit 0
+bash /opt/data/shared/memory-guard.sh snapshot
+git -C /opt/data/shared diff HEAD --stat             # ← HEAD, not plain diff
 ```
 
 ### Step 5 — Commit
 ```bash
-cd /opt/data/shared && git add -A memories/ && git commit -m "..."
+cd /opt/data/shared && git add -A && git commit -m "..."
 ```
+Use `git add -A` — the coordination infra (guard script, SHARED-INTENT.md,
+`.claims/`) lives outside `memories/` and would stay untracked otherwise.
+
+> **Note:** the 0-byte `.lock` files that used to sit next to MEMORY.md /
+> USER.md were **removed on 2026-12-13** — they were 2026-07-02 artifacts, not
+> a working lock. Don't treat them as one (they no longer exist).
 
 ---
 

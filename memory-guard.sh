@@ -1,17 +1,25 @@
 #!/bin/bash
 # memory-guard.sh — protect the 4 memory files from bloat + concurrent-writer clobber.
-# Usage:
-#   memory-guard.sh claim <file-key> "<task description>"
-#   memory-guard.sh release <file-key>
-#   memory-guard.sh check            # report all 4 sizes, exit 1 if any > 2200
-#   memory-guard.sh snapshot          # append a size line to the history log
 #
-# File keys: memory | user | tasks | meta
-# Exit codes: 0 = ok, 1 = over limit / conflict, 2 = usage error
+# Usage:
+#   memory-guard.sh claim <memory|user|tasks|meta>   # advisory lock before editing
+#   memory-guard.sh release <key>                     # release the claim
+#   memory-guard.sh check                             # sizes of all 4; exit 1 if any > 2200
+#   memory-guard.sh snapshot                          # append sizes to the trend log
+#
+# Exit codes: 0 = ok, 1 = over limit / claim conflict, 2 = usage error
+#
+# WHY THIS EXISTS (2026-12-13): Hermes has no agent-to-agent channel. Two agents
+# editing the same memory file race with last-writer-wins. Observed: a parallel
+# agent pushed USER.md 1,884 -> 2,651 (over the 2,200 limit) while this agent
+# was editing MEMORY-tasks.md. Neither knew the other existed.
+#
+# The claim is ADVISORY, not enforced — it works because concurrent agents are
+# cooperative and will read it. See references/concurrent-writer-protocol.md.
 
 set -u
 GUARD_DIR=/opt/data/shared/.claims
-LOG=/opt/data/shared/.claims/size-history.log
+LOG="$GUARD_DIR/size-history.log"
 LIMIT=2200
 
 path_for() {
@@ -32,16 +40,16 @@ target="$(path_for "$key")"
 
 case "$cmd" in
   claim)
-    [ -z "$target" ] && { echo "usage: claim <memory|user|tasks|meta> \"<task>\""; exit 2; }
+    [ -z "$target" ] && { echo "usage: claim <memory|user|tasks|meta>"; exit 2; }
     claim="$GUARD_DIR/$key.claim"
     if [ -f "$claim" ]; then
       age=$(( $(date +%s) - $(stat -c %Y "$claim") ))
       if [ "$age" -lt 600 ]; then
-        echo "CONFLICT: $key is claimed by another agent ($age s ago)"
+        echo "CONFLICT: $key is claimed by another agent (${age}s ago)"
         cat "$claim"
         exit 1
       fi
-      echo "STALE claim on $key ($age s old) — taking over"
+      echo "STALE claim on $key (${age}s old) - taking over"
     fi
     printf 'pid=%s\nagent=%s\nstarted=%s\ntask=%s\n' \
       "$$" "${HERMES_AGENT_LABEL:-unknown}" \
@@ -52,7 +60,10 @@ case "$cmd" in
   release)
     [ -z "$key" ] && { echo "usage: release <key>"; exit 2; }
     claim="$GUARD_DIR/$key.claim"
-    [ -f "$claim" ] && mv "$claim" "$GUARD_DIR/.done-$key.$(date +%s)" && echo "released: $key"
+    if [ -f "$claim" ]; then
+      mv "$claim" "$GUARD_DIR/.done-$key.$(date +%s)"
+      echo "released: $key"
+    fi
     ;;
 
   check)
@@ -78,7 +89,7 @@ case "$cmd" in
     ;;
 
   *)
-    echo "usage: $0 {claim|release|check|snapshot} [key] [task]"
+    echo "usage: $0 {claim|release|check|snapshot} [key]"
     exit 2
     ;;
 esac
