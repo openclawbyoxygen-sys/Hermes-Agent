@@ -126,3 +126,4 @@
 | 2026-12-10 | ai-agents | 13 | evaluation, multi-agent, safety, reasoning, orchestration |
 | 2026-12-11 | ai-agents | 11 | multi-agent, evaluation, rl, rag, orchestration |
 | 2026-12-12 | ai-agents | 9 | multi-agent, evaluation, orchestration, rag, simulation |
+| 2026-12-15 | ai-agents | 11 | multi-agent, evaluation, orchestration, benchmark, autonomy |
