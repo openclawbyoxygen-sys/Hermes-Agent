@@ -131,3 +131,4 @@
 | 2026-12-17 | ai-agents | 15 | orchestration, evaluation, multi-agent, planning, llm-agents |
 | 2026-12-18 | ai-agents | 15 | evaluation, simulation, multi-agent, benchmark, orchestration |
 | 2026-12-19 | ai-agents | 15 | multi-agent, evaluation, planning, orchestration, rag |
+| 2026-12-20 | ai-agents | 7 | evaluation, multi-agent, llm-agents, benchmark, simulation |
