@@ -1,6 +1,7 @@
 *.swp *.swo *~ .DS_Store Thumbs.db
 *.tmp *.bak *.log __pycache__ *.pyc
 .hermes_tmp/ *.lock
+.trash/
 nous_auth.*
 kb/ERRORS.md
 scores.jsonl
